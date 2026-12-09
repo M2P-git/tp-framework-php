@@ -11,6 +11,9 @@ rem  ATTENTION : toutes vos modifications DANS CE DOSSIER sont effacees. C'est v
 rem  repart des memes fichiers et des memes donnees. Votre propre projet Laravel, dans un autre dossier,
 rem  n'est pas touche. Gardez ailleurs ce que vous voulez conserver d'un TP.
 rem  Les fichiers ignores par Git (.env, vendor, base SQLite) restent ; la base est recreee.
+rem
+rem  Seances 1 a 4 : un projet Laravel ; seances 5 et 6 : un projet Symfony (reconnu a son fichier bin\console).
+rem  Le script prepare l'un ou l'autre : base de donnees, puis serveur sur le port 8000.
 rem ============================================================================================
 setlocal EnableExtensions
 
@@ -78,6 +81,10 @@ git reset --hard -q
 git clean -fdq
 git checkout -q -B classe "origin/%BRANCHE%" || goto :erreur
 git reset --hard -q "origin/%BRANCHE%"
+rem Second nettoyage : des fichiers que la seance precedente ignorait (par exemple storage\ et la base de Laravel,
+rem ou var\ de Symfony) ne le sont plus forcement dans celle-ci ; ils sont retires. Les fichiers que cette seance
+rem ignore (.env, vendor, .ide-vendor) restent.
+git clean -fdq
 echo Dépôt aligné sur %BRANCHE%.
 
 if not exist "compose.yaml" (
@@ -94,6 +101,9 @@ docker compose up -d --build || (
   echo arrêtez-la avec docker compose down, dans son dossier, puis relancez.
   goto :erreur
 )
+rem Le serveur d'une seance precedente peut encore tourner dans la machine : il est arrete avant d'en lancer un autre.
+rem Les crochets ([s]erve, -[S]) empechent pkill de reconnaitre sa propre ligne de commande.
+docker compose exec -T app sh -c "pkill -f 'artisan [s]erve'; pkill -f 'php -[S]'; true"
 echo Installation des paquets ^(composer install^)...
 docker compose exec -T app composer install --no-interaction --no-progress || goto :erreur
 rem Copie de lecture de vendor\ pour l'editeur (Intelephense, dans VS Code) : sans elle, VS Code souligne en rouge
@@ -103,15 +113,14 @@ if exist "scripts\cache-ide.php" (
   echo Copie de vendor pour VS Code, en arriere-plan ^(.ide-vendor, environ 3 minutes la premiere fois^).
   docker compose exec -d app sh -c "cmp -s composer.lock .ide-vendor/composer.lock || { php scripts/cache-ide.php && cp composer.lock .ide-vendor/composer.lock; }"
 )
+if exist "bin\console" goto :symfony
+
+rem ---------------------------------------------------------------- Laravel : base et serveur
 docker compose exec -T app php scripts/prepare.php
 docker compose exec -T app php artisan key:generate
 echo Base de données de la séance ^(migrate:fresh --seed^)...
 docker compose exec -T app php artisan migrate:fresh --seed
-if errorlevel 1 (
-  echo.
-  echo Le remplissage de la base s'est arrêté sur une erreur. Au départ d'un TP, c'est souvent voulu :
-  echo l'énoncé vous demande justement de la corriger.
-)
+if errorlevel 1 call :base_en_erreur
 docker compose exec -d app php artisan serve --host=0.0.0.0 --port=8000
 
 echo.
@@ -122,6 +131,30 @@ echo    Terminal de la machine  : docker compose exec app bash
 echo    Tests                   : docker compose exec app php artisan test
 echo ===============================================================
 goto :fin
+
+rem ---------------------------------------------------------------- Symfony : base et serveur
+rem scripts\prepare.php recree la base SQLite var\data.db : migrations, puis fixtures. Symfony n'a pas de commande
+rem serve : le serveur integre de PHP sert le dossier public\.
+:symfony
+echo Base de données de la séance ^(migrations, puis fixtures^)...
+docker compose exec -T app php scripts/prepare.php
+if errorlevel 1 call :base_en_erreur
+docker compose exec -d app php -S 0.0.0.0:8000 -t public
+
+echo.
+echo ===============================================================
+echo  Le dépôt est à la séance %BRANCHE% ^(Symfony^).
+echo    Site de la séance       : http://127.0.0.1:8000
+echo    Terminal de la machine  : docker compose exec app bash
+echo    Console de Symfony      : docker compose exec app php bin/console
+echo ===============================================================
+goto :fin
+
+:base_en_erreur
+echo.
+echo Le remplissage de la base s'est arrêté sur une erreur. Au départ d'un TP, c'est souvent voulu :
+echo l'énoncé vous demande justement de la corriger.
+exit /b 0
 
 :demarrer_docker
 echo Docker ne répond pas : démarrage de Docker Desktop...

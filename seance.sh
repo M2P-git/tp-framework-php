@@ -11,6 +11,9 @@
 #  n'est pas touché. Gardez ailleurs ce que vous voulez conserver d'un TP.
 #  Les fichiers ignorés par Git (.env, vendor, base SQLite) restent ; la base est recréée.
 #  Option --oui : ne pas demander de confirmation.
+#
+#  Séances 1 à 4 : un projet Laravel ; séances 5 et 6 : un projet Symfony (reconnu à son fichier bin/console).
+#  Le script prépare l'un ou l'autre : base de données, puis serveur sur le port 8000.
 # ============================================================================================
 
 arret() {
@@ -127,6 +130,10 @@ principal() {
   git clean -fdq
   git checkout -q -B classe "origin/$branche" || arret "changement de branche impossible."
   git reset --hard -q "origin/$branche"
+  # Second nettoyage : des fichiers que la séance précédente ignorait (par exemple storage/ et la base de Laravel,
+  # ou var/ de Symfony) ne le sont plus forcément dans celle-ci ; ils sont retirés. Les fichiers que cette séance
+  # ignore (.env, vendor, .ide-vendor) restent.
+  git clean -fdq
   echo "Dépôt aligné sur $branche."
 
   if [ ! -f compose.yaml ]; then
@@ -140,6 +147,9 @@ principal() {
   docker info >/dev/null 2>&1 || demarrer_docker
   echo "Démarrage de la machine Docker (la première fois : quelques minutes)..."
   "${COMPOSE[@]}" up -d --build || arret "si le port 8000 est déjà pris, une autre machine du cours tourne encore : arrêtez-la avec docker compose down, dans son dossier, puis relancez."
+  # Le serveur d'une séance précédente peut encore tourner dans la machine : il est arrêté avant d'en lancer un autre.
+  # Les crochets ([s]erve, -[S]) empêchent pkill de reconnaître sa propre ligne de commande.
+  "${COMPOSE[@]}" exec -T app sh -c "pkill -f 'artisan [s]erve'; pkill -f 'php -[S]'; true"
   echo "Installation des paquets (composer install)..."
   "${COMPOSE[@]}" exec -T app composer install --no-interaction --no-progress || arret "composer install a échoué."
   # Copie de lecture de vendor/ pour l'éditeur (Intelephense, dans VS Code) : sans elle, VS Code souligne en rouge
@@ -150,14 +160,28 @@ principal() {
     "${COMPOSE[@]}" exec -d app sh -c \
       'cmp -s composer.lock .ide-vendor/composer.lock || { php scripts/cache-ide.php && cp composer.lock .ide-vendor/composer.lock; }'
   fi
+  if [ -f bin/console ]; then
+    # Symfony : scripts/prepare.php recrée la base SQLite var/data.db (migrations, puis fixtures). Symfony n'a pas de
+    # commande serve : le serveur intégré de PHP sert le dossier public/.
+    echo "Base de données de la séance (migrations, puis fixtures)..."
+    "${COMPOSE[@]}" exec -T app php scripts/prepare.php || base_en_erreur
+    "${COMPOSE[@]}" exec -d app php -S 0.0.0.0:8000 -t public
+    rendre_fichiers
+    echo
+    echo "==============================================================="
+    echo " Le dépôt est à la séance $branche (Symfony)."
+    echo "   Site de la séance       : http://127.0.0.1:8000"
+    echo "   Terminal de la machine  : docker compose exec app bash"
+    echo "   Console de Symfony      : docker compose exec app php bin/console"
+    echo "==============================================================="
+    exit 0
+  fi
+
+  # Laravel
   "${COMPOSE[@]}" exec -T app php scripts/prepare.php
   "${COMPOSE[@]}" exec -T app php artisan key:generate
   echo "Base de données de la séance (migrate:fresh --seed)..."
-  if ! "${COMPOSE[@]}" exec -T app php artisan migrate:fresh --seed; then
-    echo
-    echo "Le remplissage de la base s'est arrêté sur une erreur. Au départ d'un TP, c'est souvent voulu :"
-    echo "l'énoncé vous demande justement de la corriger."
-  fi
+  "${COMPOSE[@]}" exec -T app php artisan migrate:fresh --seed || base_en_erreur
   "${COMPOSE[@]}" exec -d app php artisan serve --host=0.0.0.0 --port=8000
   rendre_fichiers
 
@@ -169,6 +193,12 @@ principal() {
   echo "   Tests                   : docker compose exec app php artisan test"
   echo "==============================================================="
   exit 0
+}
+
+base_en_erreur() {
+  echo
+  echo "Le remplissage de la base s'est arrêté sur une erreur. Au départ d'un TP, c'est souvent voulu :"
+  echo "l'énoncé vous demande justement de la corriger."
 }
 
 # principal() se termine toujours par exit : bash ne relit rien de ce fichier après cette ligne.
