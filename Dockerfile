@@ -5,7 +5,7 @@
 # On le modifie rarement ; si on le modifie, on relance `docker compose up -d --build`.
 
 # 1. Point de départ : l'image officielle PHP 8.5 (ligne de commande), avec SQLite,
-#    mbstring, DOM, tokenizer... c'est-à-dire tout ce que Laravel demande.
+#    mbstring, DOM, tokenizer... c'est-à-dire tout ce que Laravel et Symfony demandent.
 FROM php:8.5-cli
 
 # 2. Outils système : git (Composer s'en sert parfois), unzip (décompresser les paquets),
@@ -20,7 +20,7 @@ RUN apt-get update \
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 # 4. Dossier de travail : c'est ici que le dépôt est partagé (voir compose.yaml).
-#    Le fichier .env.example indique d'ailleurs /app/database/database.sqlite.
+#    Pour Symfony, la base SQLite est donc /app/var/data.db (DATABASE_URL, dans .env).
 WORKDIR /app
 
 # 5. La machine reste allumée tant qu'on ne l'éteint pas : on s'y connecte
