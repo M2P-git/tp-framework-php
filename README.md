@@ -1,11 +1,11 @@
-# Atelier Solidaire : Symfony, séance 05
+# Atelier Solidaire : Symfony, séance 06
 
 Dr Paul Mbilong, L3 Développement, ISMAGI. Suivre les démonstrations et l'exercice des diapositives.
 
 Lire [l'énoncé](ENONCE.md), [l'aide IDE](docs/ide-et-aide-locale.md),
 [la remise à zéro](docs/git-et-experimentation.md) et [les preuves de sécurité](docs/securite-client.md).
 
-À partir de la séance 5, ce dépôt contient un projet **Symfony 8.2** : l'Atelier Solidaire, écrit une seconde fois. Le
+Depuis la séance 5, ce dépôt contient un projet **Symfony 8.2** : l'Atelier Solidaire, écrit une seconde fois. Le
 code Laravel des séances 1 à 4 reste dans les branches `seance-01` à `seance-04`. La machine Docker ne change pas.
 
 ## Installation avec Docker : la « machine » du cours
@@ -28,10 +28,10 @@ Prérequis : [Docker Desktop](https://www.docker.com/products/docker-desktop/) i
 | **Volume** | un dossier partagé entre votre ordinateur et la machine, ou un espace de stockage géré par Docker | votre dépôt est partagé ; `vendor/` a son propre volume |
 | **Port** | la porte par laquelle votre navigateur parle au serveur de la machine | `8000` |
 
-### 2. Mettre le dépôt à la séance 5, puis démarrer la machine
+### 2. Mettre le dépôt à la séance 6, puis démarrer la machine
 
-À la séance 5, **toute la séance** se fait dans ce dépôt : le projet Symfony est déjà créé et ses paquets sont
-installés (les diapositives montrent les commandes qui l'ont créé). Au début de chaque TP, on remet le dépôt à l'état
+À la séance 6, **toute la séance** se fait dans ce dépôt : il repart de la fin de la séance 5 (les quatre entités,
+leurs migrations, les fixtures et les factories), corrigé compris. Au début de chaque TP, on remet le dépôt à l'état
 de la séance : tout le monde a les mêmes fichiers et les mêmes données. **Les modifications faites dans ce dossier
 sont effacées** : recopiez d'abord dans votre projet ce que vous voulez garder.
 
@@ -40,18 +40,17 @@ la base de données et le serveur. Dans le dossier `tp-framework-php`, sur votre
 
 | Votre ordinateur | Commande |
 |:--|:--|
-| Invite de commandes (cmd) | `seance 05` |
-| Windows (PowerShell, ou le terminal de VS Code) | `.\seance.bat 05` |
-| macOS et Linux (Terminal) | `./seance.sh 05` |
+| Invite de commandes (cmd) | `seance 06` |
+| Windows (PowerShell, ou le terminal de VS Code) | `.\seance.bat 06` |
+| macOS et Linux (Terminal) | `./seance.sh 06` |
 
 Le script demande confirmation, efface vos modifications dans ce dossier, puis prépare la machine ; le site est
-ensuite sur <http://127.0.0.1:8000>. La première fois, `composer install` remplace les paquets de Laravel par ceux de
-Symfony : comptez quelques minutes.
+ensuite sur <http://127.0.0.1:8000>. La séance 6 ajoute trois paquets à ceux de la séance 5 : `composer install`
+les installe.
 
-Depuis la séance 4, c'est encore le script de la séance 4 qui s'exécute : il ne connaît que Laravel. Il affiche deux
-fois `Could not open input file: artisan`, puis « Le remplissage de la base s'est arrêté sur une erreur ». Ces
-messages sont sans conséquence : la base et le serveur de Symfony sont prêts. Les séances suivantes utilisent le
-nouveau script, qui prépare Laravel comme Symfony.
+Si votre dépôt est encore à la séance 4, c'est le script de la séance 4 qui s'exécute : il ne connaît que Laravel. Il
+affiche deux fois `Could not open input file: artisan`, puis « Le remplissage de la base s'est arrêté sur une
+erreur ». Ces messages sont sans conséquence : la base et le serveur de Symfony sont prêts.
 
 Les commandes ci-dessous font la même chose, à la main.
 
@@ -61,13 +60,13 @@ Dans un terminal (PowerShell), sur votre ordinateur :
 # première fois seulement, si vous n'avez pas encore le dépôt
 git clone https://github.com/M2P-git/tp-framework-php.git
 
-# à chaque séance : remettre le dépôt à l'état de la séance 5
+# à chaque séance : remettre le dépôt à l'état de la séance 6
 cd tp-framework-php
 git fetch origin
 git reset --hard                        # annule les modifications des fichiers du dépôt
 git clean -fd                           # supprime les fichiers ajoutés (sauf .env.local, vendor/ et la base)
-git switch -C classe origin/seance-05   # la branche « classe » prend le contenu de la séance 5
-git reset --hard origin/seance-05
+git switch -C classe origin/seance-06   # la branche « classe » prend le contenu de la séance 6
+git reset --hard origin/seance-06
 git clean -fd                           # retire ce qui restait de Laravel (storage/, database/...)
 
 docker compose up -d --build   # construit puis démarre « la machine » (1re fois : 1 à 3 min)
@@ -108,10 +107,15 @@ Ouvrir ensuite <http://127.0.0.1:8000> dans le navigateur de votre ordinateur.
   accède pas.
 - Le serveur occupe le terminal tant qu'il tourne. Pour continuer à travailler, ouvrez un **second**
   terminal sur votre ordinateur et tapez `docker compose exec app bash`.
-- Séance 5 : **au départ**, le projet ne contient encore ni entité ni migration. L'adresse <http://127.0.0.1:8000>
-  répond 404 avec la page « Welcome to Symfony 8 » : c'est normal en développement, tant qu'aucune route ne répond à `/`.
-  La séance crée les entités `Personne`, `Machine`, `Intervention`, `Piece`, leurs migrations et les données de l'atelier.
+- Séance 6 : **au départ**, la base contient l'atelier de la séance 5 : Nadia (A12, C19), Karim (B07), quatre pièces
+  et cinq interventions ; A12 a le numéro 1, C19 le 2, B07 le 3. La page <http://127.0.0.1:8000/atelier> répond
+  « Atelier Solidaire : espace des techniciens ». La séance écrit les pages `/machines` et `/personnes`, puis protège
+  le site.
+- Trois paquets de plus qu'à la séance 5 : `symfony/monolog-bundle` (le journal `var/log/dev.log`),
+  `symfony/http-client` (appeler un autre site) et `symfony/rate-limiter` (limiter les essais de connexion).
 - `scripts/prepare.php` supprime la base `var/data.db`, puis la recrée : à ne pas lancer sur des données à garder.
+  Après une modification des fixtures, c'est lui qu'il faut relancer : `doctrine:fixtures:load` vide les tables,
+  mais les numéros continuent (4, 5, 6...), et `/machines/1` répondrait 404.
 - La console de Symfony : `php bin/console` liste ses commandes (le rôle d'`artisan` pour Laravel).
 
 ### 4. Les commandes Docker du cours (aide-mémoire)

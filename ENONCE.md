@@ -1,36 +1,33 @@
-# Séance 05 : Symfony, Atelier Solidaire. De l'installation aux données
+# Séance 06 : Symfony, Atelier Solidaire. Des données à la page protégée
 
-Toute la séance se fait dans ce dépôt : le projet Symfony de l'atelier est déjà créé, et ses paquets sont installés.
-Vous refaites chaque démonstration des diapositives, puis l'exercice. Chaque notion est comparée avec ce que vous avez
-écrit en Laravel aux séances 3 et 4.
+Toute la séance se fait dans ce dépôt, qui repart de la fin de la séance 5 : les entités `Personne`, `Machine`,
+`Intervention` et `Piece`, leurs migrations, `AppFixtures` et les factories. Vous refaites chaque démonstration des
+diapositives, puis l'exercice. On refait avec Symfony les pages et les protections écrites avec Laravel à la séance 4.
 
-Avant de commencer, remettez le dépôt à l'état de la séance 5 (voir le `README.md`) : vos modifications
+Avant de commencer, remettez le dépôt à l'état de la séance 6 (voir le `README.md`) : vos modifications
 précédentes dans ce dossier sont effacées, c'est voulu.
 
 ## Les parties de la séance
 
-1. **Installer et ranger** : les paquets et leurs recettes, les dossiers (`src/`, `templates/`, `config/`),
-   `php bin/console` à la place de `php artisan`.
-2. **Requête, route, contrôleur** : `php bin/console make:controller AtelierController`, la page `/atelier`,
-   `debug:router`, la barre de débogage et le profiler.
-3. **Du diagramme aux classes** : Active Record (Laravel) et Data Mapper (Doctrine) ; `persist()` puis `flush()`.
-4. **Entités et migrations** : `make:entity Personne`, puis `Machine` (série unique) ; `make:migration`, puis
-   `doctrine:migrations:migrate`.
-5. **Relations** : `Machine` appartient à une `Personne` (`ManyToOne`), une personne a plusieurs machines (`OneToMany`).
-6. **Fixtures et factories** : `AppFixtures` (Nadia : A12 et C19 ; Karim : B07), `doctrine:fixtures:load`,
-   `make:factory`.
-7. **Exercice** : les entités `Piece` et `Intervention`, leurs relations (`ManyToOne` vers `Machine`, `ManyToMany`
-   vers `Piece`), la migration, puis les quatre pièces et les cinq interventions de la séance 4 dans `AppFixtures`.
+1. **Lire les données** : le repository (`find()`, `findOneBy()`, `findBy()`), une méthode écrite avec le
+   QueryBuilder.
+2. **Afficher** : `MachineController`, les gabarits Twig `templates/machines/`, les pages `/machines` et
+   `/machines/{id}` ; le nombre de requêtes dans le profiler, puis une jointure.
+3. **Exercice 1** : les pages des personnes (`PersonneController`, `/personnes` et `/personnes/{id}`).
+4. **Services** : `StatistiquesAtelier`, l'interface `Notificateur` et `#[AsAlias]`, `ClotureIntervention` et le
+   bouton « Clôturer ».
+5. **Écouteurs** : `JournalDesVisites`, l'équivalent du middleware de la séance 4.
+6. **Guards** : `make:user`, des utilisateurs dans les fixtures, la page de connexion
+   (`make:security:form-login`), `/atelier` réservé aux personnes connectées.
+7. **Autorisation** : le rôle `ROLE_TECHNICIEN`, l'attribut `#[IsGranted]`, puis un voter.
 
-## Vérifier l'exercice
+## Vérifier l'exercice 1
 
-Dans la machine :
+- `/personnes` affiche Karim (1 machine), puis Nadia (2 machines), chacun avec un lien vers sa fiche.
+- `/personnes/1` affiche les machines de Nadia et leurs interventions ; `/personnes/99` répond 404.
+- La barre de débogage indique le nombre de requêtes de chaque page.
 
-```bash
-php bin/console doctrine:schema:validate                                 # deux fois [OK]
-php bin/console doctrine:fixtures:load -n
-php bin/console dbal:run-sql "SELECT COUNT(*) FROM intervention_piece"   # 5
-```
+## Après les fixtures des utilisateurs (partie Guards)
 
-À la fin de la séance, la base contient 2 personnes, 3 machines, 4 pièces et 5 interventions. La séance 6 repart de
-cet état : branche `seance-06`.
+Relancez `php scripts/prepare.php` : la base est recréée, et les numéros repartent de 1. Comptes de démonstration :
+`test@example.com` (bénévole) et `technicien@example.com`, mot de passe `password` pour les deux.
