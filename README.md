@@ -48,6 +48,13 @@ git fetch origin
 git checkout origin/seance-04 -- seance.bat seance.sh
 ```
 
+Si le port 8000 de votre ordinateur est déjà pris (par la machine d'un autre dossier du cours, ou par un autre
+programme), le script indique quel programme le tient et demande « Arrêter ce programme ? (O/N) ». Avec O, il
+l'arrête et la machine démarre sur le port 8000. Avec N, la machine démarre sur le premier port libre (8001, 8002…)
+et le script affiche l'adresse à ouvrir, par exemple <http://127.0.0.1:8001>. Un programme qu'il ne faut pas arrêter
+(Docker lui-même, un service de Windows) n'est jamais arrêté : la machine prend alors un autre port. Pour donner la
+réponse d'avance, ajoutez `--arreter` (O) ou `--autre-port` (N) : `.\seance.bat 04 --autre-port`.
+
 Les commandes ci-dessous font la même chose, à la main.
 
 Dans un terminal (PowerShell), sur votre ordinateur :
@@ -171,7 +178,7 @@ On construit l'image **une fois** ; ensuite chaque démarrage de la machine est 
 | `init: true`, `tty: true`, `stdin_open: true` | arrêt propre de la machine (`down` en 1 s) et terminal interactif disponible |
 | `.:/app` | **dossier partagé** : `.` (votre dépôt) apparaît dans la machine sous `/app`. Éditez dans VS Code, exécutez dans la machine |
 | `vendor:/app/vendor` | `vendor/` est stocké dans un **volume Docker** (disque Linux) et non dans votre dossier Windows : bien plus rapide pour Composer |
-| `"127.0.0.1:8000:8000"` | port `ORDINATEUR:MACHINE` : le serveur de la machine (8000) répond sur `http://127.0.0.1:8000`, **depuis votre ordinateur seulement** |
+| `"127.0.0.1:${APP_PORT:-8000}:8000"` | port `ORDINATEUR:MACHINE` : le serveur de la machine (8000) répond sur `http://127.0.0.1:8000`, **depuis votre ordinateur seulement**. `${APP_PORT:-8000}` vaut 8000, sauf si la variable `APP_PORT` donne un autre port de l'ordinateur (section 9) |
 | `volumes: vendor:` | déclare le volume nommé utilisé ci-dessus |
 
 ### 7. Dockerfile ou compose.yaml : lequel modifier ?
@@ -220,7 +227,7 @@ Sur votre ordinateur, dans le dossier `tp-framework-php` :
 | savoir s'il tourne | `docker compose exec app pgrep -af serve` (deux lignes : il tourne ; aucune : il est arrêté) |
 | l'arrêter | `docker compose exec app pkill -f serve` |
 | le relancer | `docker compose exec -d app php artisan serve --host=0.0.0.0 --port=8000` |
-| tout remettre en route | `docker compose restart`, puis le relancer |
+| tout remettre en route | `docker compose restart` (la machine garde son port), puis le relancer |
 
 ```text
 > docker compose exec app pgrep -af serve
@@ -236,18 +243,38 @@ Sur votre ordinateur, dans le dossier `tp-framework-php` :
 - `pkill -f serve` arrête les deux programmes. Avec `pkill -f "artisan serve"`, `php -S` continuerait de répondre.
 - Pour un serveur arrêté, **ne relancez pas le script de séance** : il effacerait vos modifications.
 
+#### Si le port 8000 de l'ordinateur est pris
+
+Le port 8000 de l'ordinateur peut être tenu par la machine d'un autre dossier du cours, ou par un autre programme.
+Au début de la séance, le script de séance s'en charge (section 2). En cours de travail, ne le relancez
+pas (il effacerait vos modifications) : cherchez qui tient le port, ou démarrez la machine sur un autre port.
+
+| Je veux… | Commande |
+|:--|:--|
+| savoir quelle machine Docker tient le port | `docker ps --filter "publish=8000"`, puis `docker compose down` dans son dossier |
+| savoir quel autre programme le tient (Windows) | `netstat -ano \| findstr :8000` : le dernier nombre est le numéro du programme (PID), visible dans le Gestionnaire des tâches, onglet Détails |
+| savoir quel autre programme le tient (macOS, Linux) | `lsof -nP -iTCP:8000 -sTCP:LISTEN` |
+| démarrer la machine sur le port 8001 (PowerShell) | `$env:APP_PORT=8001; docker compose up -d` |
+| démarrer la machine sur le port 8001 (cmd) | `set "APP_PORT=8001" && docker compose up -d` |
+| démarrer la machine sur le port 8001 (macOS, Linux) | `APP_PORT=8001 docker compose up -d` |
+
+La page s'ouvre alors sur <http://127.0.0.1:8001>. Dans la machine, le serveur reste sur le port 8000 : seul le port de
+l'ordinateur change. `docker compose restart` garde le port de la machine ; `docker compose up -d` sans `APP_PORT` la
+remet sur le port 8000.
+
 ### 10. Si quelque chose ne va pas
 
 | Message | Cause probable | Que faire |
 |:--|:--|:--|
-| navigateur : « Ce site est inaccessible. 127.0.0.1 n'autorise pas la connexion. » | la machine est éteinte | `docker compose up -d`, puis relancer le serveur (section 9) |
+| navigateur : « Ce site est inaccessible. 127.0.0.1 n'autorise pas la connexion. » | la machine est éteinte, ou elle utilise un autre port que 8000 (colonne PORTS de `docker compose ps`) | `docker compose up -d`, puis relancer le serveur (section 9) ; ou ouvrir l'adresse affichée par le script de séance |
 | navigateur : « Cette page ne fonctionne pas. 127.0.0.1 n'a envoyé aucune donnée. » | la machine tourne, le serveur est arrêté | relancer le serveur (section 9) |
 | `Failed to listen on 0.0.0.0:8000 (reason: Address already in use)` | un serveur tourne déjà dans la machine | rien : ouvrir la page ; pour repartir de zéro, l'arrêter puis le relancer (section 9) |
 | `Server running on [http://0.0.0.0:8001]` | `--port=8000` oublié alors qu'un serveur tourne déjà : le navigateur n'atteint pas le port 8001 | `Ctrl+C`, puis la commande complète |
 | `failed to connect to the docker API ... the daemon is running` | Docker Desktop n'est pas lancé | le démarrer, attendre « Engine running », relancer la commande |
 | `no configuration file provided: not found` | vous n'êtes pas dans le dossier du dépôt | `cd tp-framework-php` (le dossier qui contient `compose.yaml`) |
 | `service "app" is not running` | la machine est éteinte | `docker compose up -d` |
-| `Bind for 127.0.0.1:8000 failed: port is already allocated` | le port 8000 est pris (autre serveur, ou machine d'un autre dossier du cours) | `docker ps --filter "publish=8000"` nomme la machine qui le tient : `docker compose down` dans son dossier ; sinon, `Ctrl+C` dans la fenêtre de l'autre serveur (`netstat -ano \| findstr :8000` donne le numéro du programme) |
+| `Bind for 127.0.0.1:8000 failed: port is already allocated` | le port 8000 de l'ordinateur est pris (machine d'un autre dossier du cours, ou autre programme) | au début de la séance : relancer le script de séance, qui propose d'arrêter ce programme ou de prendre un autre port ; en cours de travail : « Si le port 8000 de l'ordinateur est pris » (section 9) |
+| `ports are not available: exposing port TCP 127.0.0.1:8000 -> 127.0.0.1:0: listen tcp4 127.0.0.1:8000: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.` | le port 8000 de l'ordinateur est pris (machine d'un autre dossier du cours, ou autre programme) | au début de la séance : relancer le script de séance, qui propose d'arrêter ce programme ou de prendre un autre port ; en cours de travail : « Si le port 8000 de l'ordinateur est pris » (section 9) |
 | `Failed opening required '/app/vendor/autoload.php'` | `composer install` pas fait (ou `vendor` supprimé par `down -v`) | `composer install` dans la machine |
 | `No application encryption key has been specified` | `key:generate` oublié | `php artisan key:generate` dans la machine |
 | `php: command not found` | vous tapez dans PowerShell, pas dans la machine | `docker compose exec app bash` |
