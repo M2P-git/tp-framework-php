@@ -41,3 +41,6 @@ Le dépôt contient une branche par séance. Pour passer à une autre séance, d
 
 Le script demande confirmation, puis **efface vos modifications dans ce dossier** et le met à l'état de la séance.
 Pour les séances Laravel, il prépare aussi la machine Docker (voir le README de la séance).
+Si le port 8000 de votre ordinateur est déjà pris, le script indique quel programme le tient et demande
+« Arrêter ce programme ? (O/N) ». Avec N, la machine démarre sur le premier port libre (8001, 8002…) et le script
+affiche l'adresse à ouvrir. Les options `--arreter` (O) et `--autre-port` (N) donnent la réponse d'avance.
