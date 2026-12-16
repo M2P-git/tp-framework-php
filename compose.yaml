@@ -21,7 +21,8 @@ services:
       - vendor:/app/vendor
     ports:
       # ORDINATEUR:MACHINE. Le serveur lancé dans la machine (port 8000) est joignable
-      # sur http://127.0.0.1:8000 ; seulement depuis votre ordinateur (127.0.0.1)
-      - "127.0.0.1:8000:8000"
+      # sur http://127.0.0.1:8000 ; seulement depuis votre ordinateur (127.0.0.1).
+      # APP_PORT : un autre port de l'ordinateur si 8000 est pris (le script de séance le choisit).
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
 volumes:
   vendor:
