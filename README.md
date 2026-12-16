@@ -52,6 +52,13 @@ Si votre dépôt est encore à la séance 4, c'est le script de la séance 4 qui
 affiche deux fois `Could not open input file: artisan`, puis « Le remplissage de la base s'est arrêté sur une
 erreur ». Ces messages sont sans conséquence : la base et le serveur de Symfony sont prêts.
 
+Si le port 8000 de votre ordinateur est déjà pris (par la machine d'un autre dossier du cours, ou par un autre
+programme), le script indique quel programme le tient et demande « Arrêter ce programme ? (O/N) ». Avec O, il
+l'arrête et la machine démarre sur le port 8000. Avec N, la machine démarre sur le premier port libre (8001, 8002…)
+et le script affiche l'adresse à ouvrir, par exemple <http://127.0.0.1:8001>. Un programme qu'il ne faut pas arrêter
+(Docker lui-même, un service de Windows) n'est jamais arrêté : la machine prend alors un autre port. Pour donner la
+réponse d'avance, ajoutez `--arreter` (O) ou `--autre-port` (N) : `.\seance.bat 06 --autre-port`.
+
 Les commandes ci-dessous font la même chose, à la main.
 
 Dans un terminal (PowerShell), sur votre ordinateur :
@@ -166,7 +173,7 @@ Sur votre ordinateur, dans le dossier `tp-framework-php` :
 | savoir s'il tourne | `docker compose exec app pgrep -af "php -S"` (une ligne : il tourne ; aucune : il est arrêté) |
 | l'arrêter | `docker compose exec app pkill -f "php -S"` |
 | le relancer | `docker compose exec -d app php -S 0.0.0.0:8000 -t public` |
-| tout remettre en route | `docker compose restart`, puis le relancer |
+| tout remettre en route | `docker compose restart` (la machine garde son port), puis le relancer |
 
 ```text
 > docker compose exec app pgrep -af "php -S"
@@ -180,11 +187,30 @@ Sur votre ordinateur, dans le dossier `tp-framework-php` :
   `pgrep -af "php -S"`, `pkill -f "php -S"`, ou `php -S 0.0.0.0:8000 -t public`, que `Ctrl+C` arrête.
 - Pour un serveur arrêté, **ne relancez pas le script de séance** : il effacerait vos modifications.
 
+#### Si le port 8000 de l'ordinateur est pris
+
+Le port 8000 de l'ordinateur peut être tenu par la machine d'un autre dossier du cours, ou par un autre programme.
+Au début de la séance, le script de séance s'en charge (section 2). En cours de travail, ne le relancez
+pas (il effacerait vos modifications) : cherchez qui tient le port, ou démarrez la machine sur un autre port.
+
+| Je veux… | Commande |
+|:--|:--|
+| savoir quelle machine Docker tient le port | `docker ps --filter "publish=8000"`, puis `docker compose down` dans son dossier |
+| savoir quel autre programme le tient (Windows) | `netstat -ano \| findstr :8000` : le dernier nombre est le numéro du programme (PID), visible dans le Gestionnaire des tâches, onglet Détails |
+| savoir quel autre programme le tient (macOS, Linux) | `lsof -nP -iTCP:8000 -sTCP:LISTEN` |
+| démarrer la machine sur le port 8001 (PowerShell) | `$env:APP_PORT=8001; docker compose up -d` |
+| démarrer la machine sur le port 8001 (cmd) | `set "APP_PORT=8001" && docker compose up -d` |
+| démarrer la machine sur le port 8001 (macOS, Linux) | `APP_PORT=8001 docker compose up -d` |
+
+La page s'ouvre alors sur <http://127.0.0.1:8001>. Dans la machine, le serveur reste sur le port 8000 : seul le port de
+l'ordinateur change. `docker compose restart` garde le port de la machine ; `docker compose up -d` sans `APP_PORT` la
+remet sur le port 8000.
+
 ### 7. Si quelque chose ne va pas
 
 | Message | Cause probable | Que faire |
 |:--|:--|:--|
-| navigateur : « Ce site est inaccessible. 127.0.0.1 n'autorise pas la connexion. » | la machine est éteinte | `docker compose up -d`, puis relancer le serveur (section 6) |
+| navigateur : « Ce site est inaccessible. 127.0.0.1 n'autorise pas la connexion. » | la machine est éteinte, ou elle utilise un autre port que 8000 (colonne PORTS de `docker compose ps`) | `docker compose up -d`, puis relancer le serveur (section 6) ; ou ouvrir l'adresse affichée par le script de séance |
 | navigateur : « Cette page ne fonctionne pas. 127.0.0.1 n'a envoyé aucune donnée. » | la machine tourne, le serveur est arrêté | relancer le serveur (section 6) |
 | `Failed to listen on 0.0.0.0:8000 (reason: Address already in use)` | un serveur tourne déjà dans la machine | rien : ouvrir la page ; pour repartir de zéro, l'arrêter puis le relancer (section 6) |
 | « Not Found. The requested resource /atelier was not found on this server. » | serveur lancé sans `-t public` | l'arrêter, puis `php -S 0.0.0.0:8000 -t public` |
@@ -195,7 +221,8 @@ Sur votre ordinateur, dans le dossier `tp-framework-php` :
 | `failed to connect to the docker API ... the daemon is running` | Docker Desktop n'est pas lancé | le démarrer, attendre « Engine running », relancer la commande |
 | `no configuration file provided: not found` | vous n'êtes pas dans le dossier du dépôt | `cd tp-framework-php` (le dossier qui contient `compose.yaml`) |
 | `service "app" is not running` | la machine est éteinte | `docker compose up -d` |
-| `Bind for 127.0.0.1:8000 failed: port is already allocated` | le port 8000 est pris (autre serveur, ou machine d'un autre dossier du cours) | `docker ps --filter "publish=8000"` nomme la machine qui le tient : `docker compose down` dans son dossier |
+| `Bind for 127.0.0.1:8000 failed: port is already allocated` | le port 8000 de l'ordinateur est pris (machine d'un autre dossier du cours, ou autre programme) | au début de la séance : relancer le script de séance, qui propose d'arrêter ce programme ou de prendre un autre port ; en cours de travail : « Si le port 8000 de l'ordinateur est pris » (section 6) |
+| `ports are not available: exposing port TCP 127.0.0.1:8000 -> 127.0.0.1:0: listen tcp4 127.0.0.1:8000: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.` | le port 8000 de l'ordinateur est pris (machine d'un autre dossier du cours, ou autre programme) | au début de la séance : relancer le script de séance, qui propose d'arrêter ce programme ou de prendre un autre port ; en cours de travail : « Si le port 8000 de l'ordinateur est pris » (section 6) |
 | `php: command not found` | vous tapez dans PowerShell, pas dans la machine | `docker compose exec app bash` |
 
 ## Installation PHP locale
